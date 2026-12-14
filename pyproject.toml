@@ -1,0 +1,42 @@
+[project]
+name = "root-tip-detection-robot"
+version = "0.1.0"
+description = "Root-tip detection on synthetic plates and a PID-controlled pipetting gantry"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Gergely Gádor" }]
+requires-python = ">=3.12"
+dependencies = [
+    "matplotlib>=3.8,<4",
+    "networkx>=3.2,<4",
+    "pillow>=10",
+    "scikit-image>=0.24,<0.26",
+    "scipy>=1.13,<2",
+    "segmentation-models-pytorch>=0.5,<0.6",
+    # Intel Macs: PyTorch 2.2.2 is the last release with macOS x86_64 wheels, and it needs NumPy 1.x.
+    "torch>=2.4; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "numpy>=1.26,<3; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "torch==2.2.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "numpy>=1.26,<2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+]
+
+[project.scripts]
+generate = "root_tip_robot.synth:main"
+train = "root_tip_robot.train:main"
+evaluate = "root_tip_robot.evaluate:main"
+demo = "root_tip_robot.demo:main"
+check-public = "root_tip_robot.check_public:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.13"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.uv.build-backend]
+module-name = "root_tip_robot"
