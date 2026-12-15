@@ -28,14 +28,19 @@ def predict_probabilities(net, image: np.ndarray, tile: int = 256, overlap: int 
     stride = tile - overlap
     corners = [(r, c) for r in _starts(padded.shape[0], tile, stride) for c in _starts(padded.shape[1], tile, stride)]
     net = net.to(device)
-    with torch.no_grad():
-        for i in range(0, len(corners), batch_size):
-            batch = corners[i:i + batch_size]
-            x = torch.from_numpy(np.stack([padded[r:r + tile, c:c + tile] for r, c in batch]))[:, None]
-            probs = torch.sigmoid(net(x.to(device))).cpu().numpy()[:, 0]
-            for (r, c), p in zip(batch, probs):
-                total[r:r + tile, c:c + tile] += p
-                count[r:r + tile, c:c + tile] += 1
+    was_training = net.training
+    net.eval()  # batch norm uses its learned statistics, dropout is off
+    try:
+        with torch.no_grad():
+            for i in range(0, len(corners), batch_size):
+                batch = corners[i:i + batch_size]
+                x = torch.from_numpy(np.stack([padded[r:r + tile, c:c + tile] for r, c in batch]))[:, None]
+                probs = torch.sigmoid(net(x.to(device))).cpu().numpy()[:, 0]
+                for (r, c), p in zip(batch, probs):
+                    total[r:r + tile, c:c + tile] += p
+                    count[r:r + tile, c:c + tile] += 1
+    finally:
+        net.train(was_training)
     return (total / count)[:height, :width]
 
 

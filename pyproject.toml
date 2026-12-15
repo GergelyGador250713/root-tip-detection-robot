@@ -19,6 +19,8 @@ dependencies = [
     "numpy>=1.26,<3; sys_platform != 'darwin' or platform_machine != 'x86_64'",
     "torch==2.2.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
     "numpy>=1.26,<2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    # Listed so that its Linux source below applies (segmentation-models-pytorch needs it anyway).
+    "torchvision",
 ]
 
 [project.scripts]
@@ -40,3 +42,14 @@ testpaths = ["tests"]
 
 [tool.uv.build-backend]
 module-name = "root_tip_robot"
+
+# Linux: PyTorch from its CPU-only index, so `uv sync` doesn't download the CUDA libraries
+# (several GB). Windows and macOS wheels on PyPI are CPU-only (or use the Mac's GPU) already.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

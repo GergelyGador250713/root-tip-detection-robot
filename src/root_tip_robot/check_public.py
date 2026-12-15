@@ -151,6 +151,11 @@ def _history_problems(root, words):
     return sorted(set(problems), key=problems.index)
 
 
+def _named_in(readme, path):
+    """Whether readme names `path` in full (optionally as ./path), not as part of a longer path."""
+    return re.search(rf"(?<![\w./-])(?:\./)?{re.escape(path)}(?![\w/-]|\.\w)", readme) is not None
+
+
 def find_problems(root, local_patterns, history=True):
     """Everything in root (a folder or git repository) that must not be published, as messages."""
     root = Path(root)
@@ -161,7 +166,7 @@ def find_problems(root, local_patterns, history=True):
     for name in _files(root):
         data = (root / name).read_bytes()
         problems += _path_problems(name, len(data), words) + _content_problems(name, data, words)
-        if name.startswith("docs/") and Path(name).name not in readme:
+        if name.startswith("docs/") and not _named_in(readme, name):
             problems.append(f"{name}: not named in README.md (list every published figure and its origin)")
     if history and (root / ".git").exists():
         problems += _history_problems(root, words)

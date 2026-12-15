@@ -84,13 +84,19 @@ def evaluate_model(model_path: Path = DEFAULT_MODEL, seeds=TEST_SEEDS, size: int
 def main():
     parser = argparse.ArgumentParser(description="Evaluate the pipeline on held-out synthetic plates.")
     parser.add_argument("--model", type=Path, default=DEFAULT_MODEL)
-    parser.add_argument("--count", type=int, default=len(TEST_SEEDS))
+    parser.add_argument("--count", type=int, default=len(TEST_SEEDS),
+                        help=f"how many test plates, 1 to {len(TEST_SEEDS)} (default: all)")
     parser.add_argument("--out", type=Path, default=PROJECT_ROOT / "outputs" / "results.csv")
     parser.add_argument("--device", default=None)
     args = parser.parse_args()
-    rows, summary = evaluate_model(args.model, TEST_SEEDS[:args.count], out=args.out, device=args.device)
+    if not 1 <= args.count <= len(TEST_SEEDS):
+        parser.error(f"--count must be between 1 and {len(TEST_SEEDS)} (the test set has {len(TEST_SEEDS)} plates)")
+    if not args.model.is_file():
+        parser.error(f"no model at {args.model}: train one with `uv run train` or pass --model")
+    seeds = TEST_SEEDS[:args.count]
+    rows, summary = evaluate_model(args.model, seeds, out=args.out, device=args.device)
     plants = sum(r["has_root"] for r in rows)
-    print(f"{args.count} test plates, {len(rows)} plants, {plants} with a root")
+    print(f"{len(seeds)} test plates, {len(rows)} plants, {plants} with a root")
     print(f"root mask F1 (mean per plate)     {summary['mask_f1']:.3f}")
     print(f"tips found within 2 mm            {summary['tip_recall']:.1%}")
     print(f"tips found on plants without root {summary['false_tips']}")

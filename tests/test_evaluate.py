@@ -4,7 +4,8 @@ import numpy as np
 import pytest
 
 from root_tip_robot.coords import pixel_to_robot
-from root_tip_robot.evaluate import evaluate_model, score_plate, summarise
+import root_tip_robot.evaluate as evaluate
+from root_tip_robot.evaluate import evaluate_model, main, score_plate, summarise
 from root_tip_robot.pipeline import Drop, PlateRun
 from root_tip_robot.synth import Plant, Plate
 from root_tip_robot.tips import Tip
@@ -65,3 +66,21 @@ def test_evaluate_model_writes_rows(model_file, tmp_path):
     rows, summary = evaluate_model(model_file, seeds=[20_000, 20_001], size=256, out=tmp_path / "r.csv")
     assert len(rows) == 10 and (tmp_path / "r.csv").read_text().count("\n") == 11
     assert 0.0 <= summary["mask_f1"] <= 1.0
+
+
+def test_evaluate_without_a_model_file_says_so_in_one_line(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["evaluate", "--model", str(tmp_path / "none.pt")])
+    with pytest.raises(SystemExit) as stop:
+        main()
+    assert stop.value.code == 2
+    err = capsys.readouterr().err
+    assert "no model" in err and "Traceback" not in err
+
+
+@pytest.mark.parametrize("count", [0, -1, 51])
+def test_evaluate_refuses_a_count_outside_the_test_set(count, model_file, monkeypatch, capsys):
+    monkeypatch.setattr(evaluate, "evaluate_model", lambda *args, **kwargs: ([], summarise([], [])))
+    monkeypatch.setattr("sys.argv", ["evaluate", "--model", str(model_file), "--count", str(count)])
+    with pytest.raises(SystemExit) as stop:
+        main()
+    assert stop.value.code == 2 and "--count" in capsys.readouterr().err

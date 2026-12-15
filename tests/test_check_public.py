@@ -1,3 +1,4 @@
+import os
 import subprocess
 from pathlib import Path
 
@@ -7,8 +8,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def git(repo, *args, email="test@example.com"):
+    """Run git in repo, ignoring the user's global and system git settings (signing, hooks, templates)."""
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
     env_args = ["-c", "user.name=Test", "-c", f"user.email={email}"]
-    subprocess.run(["git", *env_args, *args], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", *env_args, *args], cwd=repo, check=True, capture_output=True, env=env)
 
 
 def make_repo(tmp_path, files, email="test@example.com"):
@@ -173,3 +176,20 @@ def test_main_says_what_was_not_checked(tmp_path, monkeypatch, capsys):
     main()
     err = capsys.readouterr().err
     assert ".public-check.local" in err and "history" in err
+
+
+def test_docs_file_named_only_inside_another_name_is_flagged(tmp_path):
+    repo = make_repo(tmp_path, {"README.md": "![demo](docs/data.gif)\n", "docs/a.gif": b"GIF89a",
+                                "docs/data.gif": b"GIF89a"})
+    problems = find_problems(repo, [])
+    assert any(p.startswith("docs/a.gif") for p in problems)
+    assert not any(p.startswith("docs/data.gif") for p in problems)
+
+
+def test_helper_repos_ignore_global_git_config(tmp_path, monkeypatch):
+    hostile = tmp_path / "global.gitconfig"
+    hostile.write_text("[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = no-such-gpg-program\n", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(hostile))
+    (tmp_path / "repo").mkdir()
+    repo = make_repo(tmp_path / "repo", {"README.md": "# demo\n"})
+    assert find_problems(repo, []) == []

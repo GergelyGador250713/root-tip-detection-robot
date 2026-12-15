@@ -143,7 +143,20 @@ def run_demo(model_path: Path = DEFAULT_MODEL, seed: int = 20_000, out: Path = P
 
 
 def _fmt(value, spec):
-    return "-" if isinstance(value, float) and math.isnan(value) else format(value, spec)
+    """value formatted by spec, or a dash of the same width for a missing (NaN) value."""
+    if isinstance(value, float) and math.isnan(value):
+        return format("-", ">" + spec.split(".")[0])
+    return format(value, spec)
+
+
+def per_plant_table(rows: list[dict]) -> list[str]:
+    """The demo's per-plant table: a header line and one line per plant, columns aligned."""
+    lines = ["plant  root  found  tip error (mm)  drop error (mm)  settled  time (s)"]
+    for r in rows:
+        lines.append(f"{r['plant']:>5}  {'yes' if r['has_root'] else 'no':>4}  {'yes' if r['found'] else 'no':>5}"
+                     f"  {_fmt(r['tip_error_mm'], '14.2f')}  {_fmt(r['drop_error_mm'], '15.2f')}"
+                     f"  {'yes' if r['reached'] else 'no':>7}  {_fmt(r['time_s'], '8.2f')}")
+    return lines
 
 
 def main():
@@ -154,13 +167,11 @@ def main():
     parser.add_argument("--no-gif", action="store_true")
     parser.add_argument("--device", default=None)
     args = parser.parse_args()
+    if not args.model.is_file():
+        parser.error(f"no model at {args.model}: train one with `uv run train` or pass --model")
     result = run_demo(args.model, args.seed, args.out, gif=not args.no_gif, device=args.device)
     print(f"plate {args.seed}")
-    print("plant  root  found  tip error (mm)  drop error (mm)  settled  time (s)")
-    for r in result["rows"]:
-        print(f"{r['plant']:>5}  {'yes' if r['has_root'] else 'no':>4}  {'yes' if r['found'] else 'no':>5}"
-              f"  {_fmt(r['tip_error_mm'], '14.2f')}  {_fmt(r['drop_error_mm'], '15.2f')}"
-              f"  {'yes' if r['reached'] else 'no':>7}  {_fmt(r['time_s'], '8.2f')}")
+    print("\n".join(per_plant_table(result["rows"])))
     print(f"written to {args.out}")
 
 

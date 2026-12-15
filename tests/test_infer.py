@@ -18,3 +18,21 @@ def test_image_smaller_than_a_tile(pointwise_net):
 def test_predict_mask_threshold(pointwise_net):
     assert predict_mask(pointwise_net, np.full((64, 64), 200, np.uint8)).all()
     assert not predict_mask(pointwise_net, np.full((64, 64), 50, np.uint8)).any()
+
+
+def test_prediction_runs_in_eval_mode_and_restores_training():
+    import torch
+
+    class Recorder(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.modes = []
+
+        def forward(self, x):
+            self.modes.append(self.training)
+            return x
+
+    net = Recorder().train()
+    predict_probabilities(net, np.zeros((64, 64), np.uint8))
+    assert net.modes and not any(net.modes)
+    assert net.training

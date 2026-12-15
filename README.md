@@ -98,7 +98,8 @@ would do on real images.
 ## How to run
 
 You need [uv](https://docs.astral.sh/uv/). It installs Python 3.12 and every dependency from
-`uv.lock`:
+`uv.lock`. On Linux that is the CPU-only build of PyTorch, which saves several GB of GPU
+libraries; to train on an NVIDIA GPU there, install a CUDA build of PyTorch instead.
 
 ```
 uv sync
